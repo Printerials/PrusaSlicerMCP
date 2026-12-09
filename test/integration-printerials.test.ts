@@ -12,6 +12,7 @@ import { after, before, describe, test } from "node:test";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { approveInBrowser, startFakePrinterials, type FakePrinterials } from "./helpers/fake-printerials.ts";
+import { serverCommand } from "./helpers/server.ts";
 
 const root = join(import.meta.dirname, "..");
 
@@ -36,7 +37,7 @@ describe("a Printerials account through MCP", () => {
     const env = { ...(process.env as Record<string, string>), PRINTERIALS_URL: fake.origin, PRINTERIALS_TOKEN_FILE: tokenFile };
     delete env.SPOOLMAN_URL;
     client = new Client({ name: "integration-printerials", version: "0" });
-    await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(root, "src", "index.ts")], stderr: "ignore", cwd: root, env }));
+    await client.connect(new StdioClientTransport({ ...serverCommand(), stderr: "ignore", cwd: root, env }));
   });
 
   after(async () => {

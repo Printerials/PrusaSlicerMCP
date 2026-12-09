@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { matchRecentProjects, parseWindowTitle, windowState } from "../gui/index.ts";
 import { SpoolmanClient } from "../spoolman/client.ts";
+import { RUNTIME, VERSION } from "../version.ts";
 import { json, READ_ONLY, tool, type ToolDeps } from "./common.ts";
 
 export function registerStatus(server: McpServer, { slicer, account }: ToolDeps): void {
@@ -78,6 +79,7 @@ export function registerStatus(server: McpServer, { slicer, account }: ToolDeps)
           }
         })(),
         queue: { slices_waiting: slicer.sliceQueue.pending },
+        server: { version: VERSION, runtime: RUNTIME },
       });
     },
   );

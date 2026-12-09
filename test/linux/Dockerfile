@@ -18,6 +18,17 @@ RUN arch="$(dpkg --print-architecture)"; case "$arch" in amd64) node=x64 ;; arm6
  && ln -s "/opt/node-v${NODE_VERSION}-linux-${node}/bin/npm" /usr/local/bin/npm \
  && ln -s "/opt/node-v${NODE_VERSION}-linux-${node}/bin/npx" /usr/local/bin/npx
 
+# Bun, for the suites with the server under Bun (npm run test:bun, test:integration:bun). Its own
+# layer, with its ARG here: declared above, it would invalidate the cached Flatpak layers.
+ARG BUN_VERSION=1.4.5
+RUN arch="$(dpkg --print-architecture)"; case "$arch" in amd64) bun=x64 ;; arm64) bun=aarch64 ;; *) echo "no Bun for $arch" >&2; exit 1 ;; esac \
+ && apt-get update && apt-get install -y --no-install-recommends unzip && rm -rf /var/lib/apt/lists/* \
+ && curl -fsSL -o /tmp/bun.zip "https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-linux-${bun}.zip" \
+ && unzip -q /tmp/bun.zip -d /opt \
+ && ln -s "/opt/bun-linux-${bun}/bun" /usr/local/bin/bun \
+ && rm /tmp/bun.zip \
+ && bun --version
+
 # A desktop session has a system bus, a session bus and XDG_RUNTIME_DIR; flatpak run needs them
 # ("Could not connect: No such file or directory" without). The entry script starts them.
 RUN useradd -m tester

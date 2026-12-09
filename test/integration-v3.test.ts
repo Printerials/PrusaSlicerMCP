@@ -16,6 +16,7 @@ import { testDatadirEnv, versionOf } from "./helpers/datadir.ts";
 import { ZipReader } from "../src/formats/zip.ts";
 import { writeZip } from "./helpers/zip.ts";
 import { lifts } from "./helpers/models.ts";
+import { SERVER_RUNTIME, serverCommand } from "./helpers/server.ts";
 import { compareVersions, newestFor, parseBundleIndex } from "../src/slicer/bundle-index.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -51,7 +52,7 @@ describe("against PrusaSlicer 3.x", { skip }, () => {
     await copyFile(join(root, "test", "fixtures", "cube.stl"), join(dir, "cube.stl"));
     serverEnv = { ...(process.env as Record<string, string>), ...(await testDatadirEnv(located as LocatedBinary, version, dir)).env };
     client = new Client({ name: "integration-test-3", version: "0" });
-    await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(root, "src", "index.ts")], stderr: "ignore", cwd: root, env: serverEnv }));
+    await client.connect(new StdioClientTransport({ ...serverCommand(), stderr: "ignore", cwd: root, env: serverEnv }));
   });
 
   after(async () => {
@@ -62,6 +63,7 @@ describe("against PrusaSlicer 3.x", { skip }, () => {
   test("status, printers and profiles", async () => {
     const status = await call("slicer_status");
     assert.match(status.data.slicer.version, /^3\./);
+    assert.match(status.data.server.runtime, SERVER_RUNTIME);
     const printers = await call("list_printers");
     assert.equal(printers.isError, false, printers.text);
     const names: string[] = printers.data.models.flatMap((model: any) => model.variants.flatMap((variant: any) => variant.presets.map((preset: any) => preset.name)));
@@ -211,8 +213,7 @@ describe("against PrusaSlicer 3.x", { skip }, () => {
     const other = new Client({ name: "integration-test-3-presets", version: "0" });
     await other.connect(
       new StdioClientTransport({
-        command: process.execPath,
-        args: [join(root, "src", "index.ts")],
+        ...serverCommand(),
         stderr: "ignore",
         cwd: root,
         env: { ...serverEnv, PRUSASLICER_DATADIR: copy },
@@ -290,8 +291,7 @@ describe("against PrusaSlicer 3.x", { skip }, () => {
     const other = new Client({ name: "integration-test-3-update", version: "0" });
     await other.connect(
       new StdioClientTransport({
-        command: process.execPath,
-        args: [join(root, "src", "index.ts")],
+        ...serverCommand(),
         stderr: "ignore",
         cwd: root,
         env: { ...serverEnv, PRUSASLICER_DATADIR: copy },

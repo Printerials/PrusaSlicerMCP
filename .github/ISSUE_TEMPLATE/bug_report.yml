@@ -38,6 +38,12 @@ body:
     validations:
       required: true
   - type: input
+    id: runtime
+    attributes:
+      label: Runtime
+      description: "Node.js or Bun, and its version. `slicer_status` shows it under `server.runtime`."
+      placeholder: Node.js 24.14.1 or Bun 1.4.5
+  - type: input
     id: host
     attributes:
       label: MCP host

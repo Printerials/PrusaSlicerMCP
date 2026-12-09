@@ -23,6 +23,7 @@ import { locateSlicer, type LocatedBinary } from "../src/slicer/locate.ts";
 import { testDatadirEnv, versionOf } from "./helpers/datadir.ts";
 import { decodePng, decodeQoi } from "./helpers/images.ts";
 import { benchy, liftedMoves, lifts, movedStl } from "./helpers/models.ts";
+import { serverCommand } from "./helpers/server.ts";
 import { writeZip } from "./helpers/zip.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -81,8 +82,7 @@ for (const target of targets) {
       client = new Client({ name: "integration-benchy", version: "0" });
       await client.connect(
         new StdioClientTransport({
-          command: process.execPath,
-          args: [join(root, "src", "index.ts")],
+          ...serverCommand(),
           stderr: "ignore",
           cwd: root,
           env: { ...(process.env as Record<string, string>), ...target.env, ...datadir.env },

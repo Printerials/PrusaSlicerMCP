@@ -4,3 +4,4 @@ prusaslicer/
 .DS_Store
 *.log
 *.local.ts
+bun.lock

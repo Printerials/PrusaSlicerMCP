@@ -16,6 +16,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { locateSlicer } from "../src/slicer/locate.ts";
 import { v2Backend } from "../src/slicer/v2.ts";
 import { testDatadirEnv, usesOwnDatadir, versionOf } from "./helpers/datadir.ts";
+import { serverCommand } from "./helpers/server.ts";
 
 const root = join(import.meta.dirname, "..");
 const located = locateSlicer();
@@ -107,8 +108,7 @@ describe("filament presets from Spoolman and Printerials", { skip }, () => {
     client = new Client({ name: "integration-filament", version: "0" });
     await client.connect(
       new StdioClientTransport({
-        command: process.execPath,
-        args: [join(root, "src", "index.ts")],
+        ...serverCommand(),
         stderr: "ignore",
         cwd: root,
         env: {

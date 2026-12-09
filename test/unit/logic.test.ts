@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { copyFile, mkdtemp, readFile, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -113,6 +113,24 @@ test("postprocess: pause after the layer change, before the unretract", async ()
   assert.equal(lines.length, original.length + 2 + 3);
 
   await assert.rejects(insertAtLayers(input, join(dir, "x.gcode"), [{ layer: 99, gcode: "M601", label: "pause" }]), /does not exist; the print has 25 layers/);
+});
+
+test("postprocess: an output written in many blocks is the one written in a single block", async () => {
+  // About 290 KB of comments after the first line, so the output spans several write blocks and
+  // both inserts come after block boundaries.
+  const small = await readFile(join(fixtures, "cube5.gcode"), "utf8");
+  const [first, ...rest] = small.split("\n");
+  const filler = Array.from({ length: 20_000 }, (_, i) => `; filler ${i}`).join("\n");
+  await writeFile(join(dir, "small.gcode"), small);
+  await writeFile(join(dir, "big.gcode"), [first, filler, ...rest].join("\n"));
+  const inserts = [
+    { layer: 3, gcode: "M601", label: "pause" },
+    { z: 4, gcode: "M600", label: "color change" },
+  ];
+  await insertAtLayers(join(dir, "small.gcode"), join(dir, "small-out.gcode"), inserts);
+  await insertAtLayers(join(dir, "big.gcode"), join(dir, "big-out.gcode"), inserts);
+  const [outFirst, ...outRest] = (await readFile(join(dir, "small-out.gcode"), "utf8")).split("\n");
+  assert.equal(await readFile(join(dir, "big-out.gcode"), "utf8"), [outFirst, filler, ...outRest].join("\n"));
 });
 
 test("profile query: user filament presets come in their own list (2.9.7)", async () => {

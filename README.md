@@ -8,7 +8,7 @@ PrusaSlicer is the source of truth. Profiles, compatibility, inheritance, slicin
 
 ## Requirements
 
-- Node.js 24 or newer
+- Node.js 24 or newer, or Bun 1.4.5 or newer (see [Bun](#bun))
 - PrusaSlicer 2.9. It is found in `/Applications`, `/Applications/Original Prusa Drivers`, `~/Applications`, `Program Files\Prusa3D\PrusaSlicer`, on `PATH`, or on Linux as Flathub's Flatpak `com.prusa3d.PrusaSlicer` (see [Linux](#linux)). 3.0.0-alpha15 works with every tool, experimentally; point `PRUSASLICER_PATH` at its app (`/Applications/PrusaSlicer-3.0.0-alpha15.app`), see [PrusaSlicer 3.0](#prusaslicer-30).
 - For the GUI tools, macOS or Windows.
   - On macOS, the app that runs the server needs **Screen Recording** permission, for window titles and screenshots.
@@ -41,6 +41,30 @@ Claude Desktop (`claude_desktop_config.json`):
 }
 ```
 
+### Bun
+
+Bun runs the TypeScript source as it is, so there is no build step. `bun install` or `npm install` installs the dependencies. `package-lock.json` is the only lockfile kept in the repository, and Bun resolves the same versions from it.
+
+```bash
+bun install
+claude mcp add prusaslicer -- bun /absolute/path/to/PrusaSlicerMCP/src/index.ts
+```
+
+Claude Desktop, with the full path to `bun` (`which bun`) in case the host does not find it on its `PATH`:
+
+```json
+{
+  "mcpServers": {
+    "prusaslicer": {
+      "command": "/opt/homebrew/bin/bun",
+      "args": ["/absolute/path/to/PrusaSlicerMCP/src/index.ts"]
+    }
+  }
+}
+```
+
+`slicer_status` shows the runtime the server runs on under `server.runtime`. Checked with Bun 1.4.5 on macOS with PrusaSlicer 2.9.7 and 3.0.0-alpha15, and on Linux with Flathub's 2.9.7 (both test suites, 2026-12-09). Bun on Windows is untested.
+
 ### Environment
 
 | Variable | Purpose | Default |
@@ -60,7 +84,7 @@ Claude Desktop (`claude_desktop_config.json`):
 
 | Tool | What it does |
 |---|---|
-| `slicer_status` | Version, data directory, selected presets, recent projects, and the project open in the GUI (with unsaved-changes flag) |
+| `slicer_status` | Version, data directory, selected presets, recent projects, the project open in the GUI (with unsaved-changes flag), and the server's own version and runtime |
 | `list_printers` | Installed printer models, variants and beds, your printer presets, physical printers |
 | `list_profiles` | Print and filament profiles compatible with a printer, as PrusaSlicer decides |
 | `get_config` | The resolved config of a printer/print/filament set, or the diff between two sets |
@@ -204,10 +228,13 @@ The 3.0 backend was checked against **3.0.0-alpha14 on macOS (2026-11-17 and 202
 ## Development
 
 ```bash
-npm run dev               # run from source (Node 24 strips the types)
+npm run dev                   # run from source (Node 24 strips the types)
+npm run start:bun             # run from source with Bun
 npm run typecheck
-npm test                  # unit tests, no PrusaSlicer needed
-npm run test:integration  # end to end through an MCP client against the installed PrusaSlicer
+npm test                      # unit tests, no PrusaSlicer needed
+npm run test:bun              # the same unit tests with bun test
+npm run test:integration      # end to end through an MCP client against the installed PrusaSlicer
+npm run test:integration:bun  # the same, with the server running under Bun
 ```
 
 The integration tests write only to a temporary directory and do not open anything in the GUI. They run on a data directory of their own (`test/helpers/datadir.ts`), so they do not depend on how PrusaSlicer is set up here: 2.x gets the PrusaResearch bundle it ships and a CORE One HF0.4 enabled (with an empty one every call fails with "Configuration wasn't found", exit 0); 3.x fills an empty one itself. `PRUSASLICER_TEST_DATADIR=user` runs them on PrusaSlicer's own data directory instead. The fixtures in `test/fixtures` were made with PrusaSlicer 2.9.7: a 20 mm cube, the same cube at 25% sliced for a CORE One, and the output of `--help`, `--help-fff` and `--info`; `test/fixtures/3.0.0-alpha14` was made with that alpha.
@@ -215,7 +242,8 @@ The integration tests write only to a temporary directory and do not open anythi
 - **Against 3.0:** `PRUSASLICER_PATH=/Applications/PrusaSlicer-3.0.0-alpha15.app npm run test:integration` runs `test/integration-v3.test.ts` and the rest against 3.0 (the 2.x-only tests skip).
 - **Both, compared:** with `PRUSASLICER_PATH_3` set to the 3.0 app, `test/integration-benchy.test.ts` slices a 3DBenchy with both versions and compares filament, time and lifts.
 - **3DBenchy** ([CreativeTools/3DBenchy](https://github.com/CreativeTools/3DBenchy), public domain under CC0 since February 2025) is not in the repository: 11 MB. The test downloads `Single-part/3DBenchy.stl` once, checks its SHA-256 and caches it in `~/Library/Caches/PrusaSlicerMCP/test-models` (`PRUSASLICER_MCP_TEST_CACHE` to put it elsewhere). Offline and without the cache, those tests skip.
-- **On Linux:** `test/linux/run.sh` builds an Ubuntu 24.04 image with Flathub's PrusaSlicer and Node, copies in the files git tracks, and runs `npm test` and `npm run test:integration` (or the command given). The container runs `--privileged`, which Flatpak's sandbox needs inside Docker, and starts the system and session bus a desktop would have.
+- **Under Bun:** `test:integration:bun` sets `PRUSASLICER_MCP_TEST_RUNTIME=bun` (a name or a path), and the tests start the server with it (`test/helpers/server.ts`). Node's test runner stays in charge. The first `slicer_status` check fails if the server does not report Bun, so a run meant for Bun cannot quietly test Node. `test:bun` runs the `node:test` unit tests with `bun test`, unchanged.
+- **On Linux:** `test/linux/run.sh` builds an Ubuntu 24.04 image with Flathub's PrusaSlicer, Node and Bun, copies in the files git tracks, and runs `npm test` and `npm run test:integration` (or the command given, such as `'npm run test:bun && npm run test:integration:bun'`). The container runs `--privileged`, which Flatpak's sandbox needs inside Docker, and starts the system and session bus a desktop would have.
 - **Keep the Mac awake** for the integration tests (`caffeinate -i npm run test:integration`). In sleep the clock runs on, and every PrusaSlicer call that was running hits its 60 s limit on waking.
 
 ## License

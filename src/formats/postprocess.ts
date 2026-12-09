@@ -4,6 +4,9 @@ import { once } from "node:events";
 import { Refusal } from "../util/errors.ts";
 import { readLines } from "../util/lines.ts";
 
+/** Characters gathered before a write to the output (see insertAtLayers). */
+const WRITE_BLOCK = 64 * 1024;
+
 /**
  * Inserting G-code at layer changes of an ASCII G-code file from PrusaSlicer.
  *
@@ -107,8 +110,17 @@ export async function insertAtLayers(input: string, output: string, inserts: Ins
 
   const eol = await detectEol(input);
   const out = createWriteStream(output, { encoding: "utf8" });
+  // Written in blocks, not per line: Bun 1.4.5 took 35 to 50 s for the 1.7 million writes of a
+  // 40 MB G-code, Node 24 0.7 s; in blocks of 64 KiB both take a fraction of a second (2026-12-09).
+  let pending = "";
+  const flush = async () => {
+    const block = pending;
+    pending = "";
+    if (!out.write(block)) await once(out, "drain");
+  };
   const write = async (text: string) => {
-    if (!out.write(text)) await once(out, "drain");
+    pending += text;
+    if (pending.length >= WRITE_BLOCK) await flush();
   };
   try {
     let lineNo = 0;
@@ -118,6 +130,7 @@ export async function insertAtLayers(input: string, output: string, inserts: Ins
       if (block) await write(block.join(eol) + eol);
       await write(line + eol);
     }
+    if (pending !== "") await flush();
   } finally {
     out.end();
     await once(out, "close");

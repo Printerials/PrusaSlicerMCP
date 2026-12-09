@@ -15,6 +15,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { bedOrigins2x, parseBedShape } from "../src/formats/beds.ts";
 import { locateSlicer, type LocatedBinary } from "../src/slicer/locate.ts";
 import { testDatadirEnv, versionOf } from "./helpers/datadir.ts";
+import { SERVER_RUNTIME, serverCommand } from "./helpers/server.ts";
 import { writeZip } from "./helpers/zip.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -59,7 +60,7 @@ describe("against the installed PrusaSlicer", { skip }, () => {
     profiles = datadir.profiles;
     serverEnv = { ...(process.env as Record<string, string>), ...datadir.env };
     client = new Client({ name: "integration-test", version: "0" });
-    await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(root, "src", "index.ts")], stderr: "ignore", cwd: root, env: serverEnv }));
+    await client.connect(new StdioClientTransport({ ...serverCommand(), stderr: "ignore", cwd: root, env: serverEnv }));
   });
 
   after(async () => {
@@ -102,6 +103,7 @@ describe("against the installed PrusaSlicer", { skip }, () => {
     const status = await call("slicer_status");
     assert.equal(status.isError, false, status.text);
     assert.match(status.data.slicer.version, /^\d+\.\d+\.\d+/);
+    assert.match(status.data.server.runtime, SERVER_RUNTIME);
     const printers = await call("list_printers");
     assert.ok(printers.data.models.length > 0);
     // 2.x: the selection in the data directory. 3.x keeps none outside an unsaved GUI project, so
@@ -232,8 +234,7 @@ describe("against the installed PrusaSlicer", { skip }, () => {
     const permitted = new Client({ name: "integration-test-scripts", version: "0" });
     await permitted.connect(
       new StdioClientTransport({
-        command: process.execPath,
-        args: [join(root, "src", "index.ts")],
+        ...serverCommand(),
         stderr: "ignore",
         cwd: root,
         env: { ...serverEnv, PRUSASLICER_MCP_ALLOW_POST_PROCESS: "1" },
@@ -301,8 +302,7 @@ describe("against the installed PrusaSlicer", { skip }, () => {
     const other = new Client({ name: "integration-test-copy", version: "0" });
     await other.connect(
       new StdioClientTransport({
-        command: process.execPath,
-        args: [join(root, "src", "index.ts")],
+        ...serverCommand(),
         stderr: "ignore",
         cwd: root,
         env: { ...serverEnv, PRUSASLICER_DATADIR: copy },
