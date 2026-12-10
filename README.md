@@ -65,6 +65,18 @@ Claude Desktop, with the full path to `bun` (`which bun`) in case the host does 
 
 `slicer_status` shows the runtime the server runs on under `server.runtime`. Checked with Bun 1.4.5 on macOS with PrusaSlicer 2.9.7 and 3.0.0-alpha15, and on Linux with Flathub's 2.9.7 (both test suites, 2026-12-09). Bun on Windows is untested.
 
+### One process for every client (HTTP)
+
+Over stdio every client session starts a server process of its own. With `--http` the server listens on `127.0.0.1` (port 3850, or `--port <n>`) and all clients share that one process, with one set of caches and one slice queue.
+
+```bash
+node /absolute/path/to/PrusaSlicerMCP/build/index.js --http
+```
+
+Clients then connect to `http://127.0.0.1:3850/mcp` with the Streamable HTTP transport. It listens on the loopback address only, and refuses requests with a non-loopback `Host` header (DNS rebinding) or with any `Origin` header, so no web page can reach it, a local dev server's included. There is no authentication beyond that: any program running as you can call it, just as it can start the stdio server.
+
+To keep it running on macOS, use a LaunchAgent in `~/Library/LaunchAgents` with `RunAtLoad` and `KeepAlive`. macOS then asks the Screen Recording and Files and Folders permissions (see [Requirements](#requirements)) for `node` itself instead of for the client app.
+
 ### Environment
 
 | Variable | Purpose | Default |
